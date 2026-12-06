@@ -53,7 +53,7 @@ vi.mock('@moonshot-ai/app-client/client', async () => {
 
 import { createKimiI18n } from '@moonshot-ai/app-i18n';
 import type { ChatTurn } from '@moonshot-ai/app-core/client/types';
-import { useTranscriptScroll, useTurnFolding, type TranscriptScroll } from '@moonshot-ai/app-client/composables';
+import { useTranscriptScroll, useTurnFolding, useActivityRunFolding, type TranscriptScroll } from '@moonshot-ai/app-client/composables';
 import ChatPane from '../src/chat/ChatPane.vue';
 
 const turns = [
@@ -61,7 +61,10 @@ const turns = [
   {
     id: 'a1', role: 'assistant', no: 1, daemonTurnId: 1, daemonTurnState: 'completed',
     thinking: 'Reasoning', text: 'Final answer',
-    tools: [{ id: 'tool-1', name: 'write', arg: '{"path":"a.ts"}', status: 'ok', output: ['done'] }],
+    tools: [
+      { id: 'tool-1', name: 'write', arg: '{"path":"a.ts"}', status: 'ok', output: ['done'] },
+      { id: 'tool-2', name: 'read', arg: '{"path":"b.ts"}', status: 'ok', output: ['done'] },
+    ],
   },
 ] as unknown as ChatTurn[];
 
@@ -90,6 +93,7 @@ beforeEach(() => {
   });
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   useTurnFolding().setTurnFolding(true);
+  useActivityRunFolding().setActivityRunFolding(true);
   host = document.createElement('div');
   document.body.append(host);
 });
@@ -117,17 +121,29 @@ describe('ChatPane with the transcript list', () => {
     const assistant = host.querySelector('[data-row-key="a1"]')!;
     expect(assistant.querySelector('[data-turn-id="a1"]')).not.toBeNull();
     const blocks = [...assistant.querySelectorAll<HTMLElement>('[data-block-key]')].map(el => el.dataset.blockKey);
-    expect(blocks).toContain('fold');
+    expect(blocks).toContain('thinking-0');
     expect(blocks).toContain('footer');
     expect(blocks.some(key => key?.startsWith('text-'))).toBe(true);
   });
 
-  it('holds the clicked fold header through the scroll controller', async () => {
+  it('keeps thinking in the conversation when turn folding is enabled', async () => {
+    mount(true);
+    await nextTick();
+    await nextTick();
+    const assistant = host.querySelector('[data-row-key="a1"]')!;
+    const thinking = assistant.querySelector<HTMLElement>('[data-block-key="thinking-0"]')!;
+    expect(thinking.querySelector('.think-text')?.textContent).toBe('Reasoning');
+    expect(thinking.closest('.turn-fold')).toBeNull();
+    expect(thinking.closest('.activity-run')).toBeNull();
+    expect(assistant.querySelector('.turn-fold')).toBeNull();
+  });
+
+  it('holds the clicked thinking header through the scroll controller', async () => {
     mount(true);
     await nextTick();
     await nextTick();
     const hold = vi.spyOn(scroll.host.controller.value!, 'hold');
-    host.querySelector<HTMLElement>('.tf-head')!.click();
+    host.querySelector<HTMLElement>('.think-head')!.click();
     await nextTick();
     expect(hold).toHaveBeenCalledTimes(1);
   });

@@ -178,7 +178,8 @@ export function assistantRenderBlocks(turn: ChatTurn, options?: { notifyUserEnab
     }
     if (run.length === 0) flushNotifications();
     if (block.kind === 'thinking') {
-      run.push({
+      flushRun();
+      rendered.push({
         kind: 'thinking',
         thinking: block.thinking,
         startedAt: block.startedAt,
@@ -238,12 +239,14 @@ export function splitAssistantFold(turn: ChatTurn, options?: { notifyUserEnabled
 
 function computeAssistantFold(turn: ChatTurn, notifyUserEnabled: boolean): AssistantFold {
   const rendered = assistantRenderBlocks(turn, { notifyUserEnabled });
-  let splitAt = rendered.findIndex(
+  const thinking = rendered.filter((block) => block.kind === 'thinking');
+  const activity = rendered.filter((block) => block.kind !== 'thinking');
+  let splitAt = activity.findIndex(
     (block) => block.kind === 'text' && block.final === true && block.text.trim().length > 0,
   );
   if (splitAt === -1) {
-    for (let i = rendered.length - 1; i >= 0; i--) {
-      const block = rendered[i];
+    for (let i = activity.length - 1; i >= 0; i--) {
+      const block = activity[i];
       if (block?.kind === 'text' && block.text.trim().length > 0) {
         splitAt = i;
         break;
@@ -251,8 +254,8 @@ function computeAssistantFold(turn: ChatTurn, notifyUserEnabled: boolean): Assis
     }
   }
   if (splitAt === -1) {
-    for (let i = 0; i < rendered.length; i++) {
-      const block = rendered[i];
+    for (let i = 0; i < activity.length; i++) {
+      const block = activity[i];
       if (block?.kind === 'tool' && !rendersToolCard(block)) {
         splitAt = i;
         break;
@@ -262,9 +265,12 @@ function computeAssistantFold(turn: ChatTurn, notifyUserEnabled: boolean): Assis
         break;
       }
     }
-    if (splitAt === -1) return { folded: rendered, visible: [] };
+    if (splitAt === -1) return { folded: activity, visible: thinking };
   }
-  return { folded: rendered.slice(0, splitAt), visible: rendered.slice(splitAt) };
+  return {
+    folded: activity.slice(0, splitAt),
+    visible: [...thinking, ...activity.slice(splitAt)],
+  };
 }
 
 export function flattenAssistantFold(fold: AssistantFold): AssistantRenderBlock[] {

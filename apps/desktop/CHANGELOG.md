@@ -1,5 +1,11 @@
 # kimi-code-app
 
+## 1.6.1
+
+### Patch Changes
+
+- Show thinking in the conversation instead of hiding it inside folded activity.
+
 ## 1.6.0
 
 ### Minor Changes

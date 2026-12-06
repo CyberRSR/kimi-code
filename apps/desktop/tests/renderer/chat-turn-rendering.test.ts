@@ -164,7 +164,7 @@ describe('assistantRenderBlocks', () => {
         toolBlock('a2', { name: 'Subagent' }),
       ]),
     );
-    expect(rendered.map((b) => b.kind)).toEqual(['activity-run', 'tool', 'activity-run', 'tool']);
+    expect(rendered.map((b) => b.kind)).toEqual(['thinking', 'activity-run', 'tool', 'activity-run', 'tool']);
     const foldedToolIds = rendered.flatMap((b) =>
       b.kind === 'activity-run' ? b.items.flatMap((item) => item.kind === 'tool' ? [item.tool.id] : []) : [],
     );
@@ -180,14 +180,14 @@ describe('assistantRenderBlocks', () => {
     expect(rendered.map((b) => b.kind)).toEqual(['activity-run']);
   });
 
-  it('folds thinking segments together with adjacent tool calls', () => {
+  it('keeps thinking visible in the conversation and folds only adjacent tool calls', () => {
     const rendered = assistantRenderBlocks(
       assistantTurn([{ kind: 'thinking', thinking: 'plan' }, toolBlock('a'), toolBlock('b')]),
     );
-    expect(rendered.map((b) => b.kind)).toEqual(['activity-run']);
-    if (rendered[0]?.kind === 'activity-run') {
-      expect(rendered[0].items.map((it) => it.kind)).toEqual(['thinking', 'tool', 'tool']);
-      expect(rendered[0].items[0]).toMatchObject({ thinking: 'plan', sourceIndex: 0 });
+    expect(rendered.map((b) => b.kind)).toEqual(['thinking', 'activity-run']);
+    expect(rendered[0]).toMatchObject({ thinking: 'plan', sourceIndex: 0 });
+    if (rendered[1]?.kind === 'activity-run') {
+      expect(rendered[1].items.map((it) => it.kind)).toEqual(['tool', 'tool']);
     }
   });
 
@@ -420,9 +420,9 @@ describe('splitAssistantFold', () => {
         { kind: 'text', text: 'final' },
       ]),
     );
-    expect(folded.map((b) => b.kind)).toEqual(['thinking', 'text', 'activity-run']);
-    expect(visible.map((b) => b.kind)).toEqual(['text']);
-    expect(visible[0]).toMatchObject({ text: 'final' });
+    expect(folded.map((b) => b.kind)).toEqual(['text', 'activity-run']);
+    expect(visible.map((b) => b.kind)).toEqual(['thinking', 'text']);
+    expect(visible[1]).toMatchObject({ text: 'final' });
   });
 
   it('keeps trailing blocks after the final text visible (media/cards stay on screen)', () => {
@@ -443,7 +443,7 @@ describe('splitAssistantFold', () => {
       assistantTurn([{ kind: 'thinking', thinking: 'plan' }, toolBlock('a'), toolBlock('b')]),
     );
     expect(folded.map((b) => b.kind)).toEqual(['activity-run']);
-    expect(visible).toEqual([]);
+    expect(visible.map((b) => b.kind)).toEqual(['thinking']);
   });
 
   it('keeps a media-only final output visible (inline media is the turn output)', () => {
@@ -466,10 +466,10 @@ describe('splitAssistantFold', () => {
         toolBlock('m2', { status: 'ok', media: { kind: 'image', url: 'y' } }),
       ]),
     );
-    expect(folded.map((b) => b.kind)).toEqual(['thinking']);
-    expect(visible.map((b) => b.kind)).toEqual(['tool', 'tool']);
-    expect(visible[0]).toMatchObject({ tool: { id: 'm1' } });
-    expect(visible[1]).toMatchObject({ tool: { id: 'm2' } });
+    expect(folded).toEqual([]);
+    expect(visible.map((b) => b.kind)).toEqual(['thinking', 'tool', 'tool']);
+    expect(visible[1]).toMatchObject({ tool: { id: 'm1' } });
+    expect(visible[2]).toMatchObject({ tool: { id: 'm2' } });
   });
 
   it('still folds wholesale when a no-text turn ends with a failed media tool', () => {
@@ -539,9 +539,9 @@ describe('notification render blocks', () => {
       toolBlock('b'),
       ntfBlock('n2'),
     ]));
-    expect(rendered.map((b) => b.kind)).toEqual(['tool', 'notification', 'activity-run', 'notification']);
+    expect(rendered.map((b) => b.kind)).toEqual(['tool', 'notification', 'thinking', 'tool', 'notification']);
     expect(rendered[1]).toMatchObject({ items: [{ id: 'n1' }] });
-    expect(rendered[3]).toMatchObject({ items: [{ id: 'n2' }] });
+    expect(rendered[4]).toMatchObject({ items: [{ id: 'n2' }] });
   });
 
   it('folds a notification into the fold with the surrounding work', () => {
