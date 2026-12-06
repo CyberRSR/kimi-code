@@ -239,7 +239,7 @@ function makeStartupInput(): KimiTUIStartupInput {
       editorCommand: null,
       notifications: { enabled: true, condition: 'unfocused' },
       upgrade: { autoInstall: true },
-      transcript: { toolCallDensity: 'compact', thinking: 'grouped' },
+      transcript: { toolCallDensity: 'compact', thinking: 'ungrouped' },
       statusLine: { items: null, command: null },
     },
     version: '0.0.0-test',
@@ -15827,6 +15827,58 @@ describe('transcript step and assistant folding', () => {
     return { driver };
   }
 
+  it('shows streaming thinking directly in the transcript by default', async () => {
+    const { driver } = await makeGroupingDriver();
+    expect(driver.state.appState.transcript.thinking).toBe('ungrouped');
+
+    driver.sessionEventHandler.handleEvent(
+      {
+        type: 'thinking.delta',
+        agentId: 'main',
+        sessionId: 'ses-1',
+        turnId: 1,
+        delta: 'reasoning in the conversation',
+      } as Event,
+      vi.fn(),
+    );
+    driver.streamingUI.flushNow();
+
+    const transcript = stripSgr(renderTranscript(driver));
+    expect(transcript).toContain('Thinking');
+    expect(transcript).toContain('reasoning in the conversation');
+  });
+
+  it('keeps grouped thinking available as an explicit preference', async () => {
+    const base = makeStartupInput();
+    const startup = {
+      ...base,
+      tuiConfig: {
+        ...base.tuiConfig,
+        tuiMode: 'fullscreen' as const,
+        transcript: { toolCallDensity: 'compact' as const, thinking: 'grouped' as const },
+      },
+    };
+    const { driver, session } = await makeDriver(makeSession(), {}, startup);
+    await driver.setSession(session);
+    await driver.syncRuntimeState(session);
+
+    driver.sessionEventHandler.handleEvent(
+      {
+        type: 'thinking.delta',
+        agentId: 'main',
+        sessionId: 'ses-1',
+        turnId: 1,
+        delta: 'reasoning in the conversation',
+      } as Event,
+      vi.fn(),
+    );
+    driver.streamingUI.flushNow();
+
+    const transcript = stripSgr(renderTranscript(driver));
+    expect(transcript).toContain('Thinking');
+    expect(transcript).not.toContain('reasoning in the conversation');
+  });
+
   it('keeps all assistant replies when transcript grouping is active', async () => {
     const { driver } = await makeGroupingDriver();
     driver.handleUserInput('fold me');
@@ -15890,7 +15942,7 @@ describe('transcript step and assistant folding', () => {
     });
     expect(fullscreen.harness.track).toHaveBeenCalledWith('transcript_display_settings', {
       tool_call_density: 'compact',
-      thinking: 'grouped',
+      thinking: 'ungrouped',
       source: 'startup',
     });
 

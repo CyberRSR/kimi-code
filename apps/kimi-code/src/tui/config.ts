@@ -167,7 +167,7 @@ export type TranscriptConfig = z.infer<typeof TranscriptConfigSchema>;
 
 export const DEFAULT_TRANSCRIPT_CONFIG: TranscriptConfig = {
   toolCallDensity: 'compact',
-  thinking: 'grouped',
+  thinking: 'ungrouped',
 };
 
 export type ToolFolding = 'all' | 'readonly' | 'none';

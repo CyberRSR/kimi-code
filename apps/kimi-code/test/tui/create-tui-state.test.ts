@@ -44,7 +44,7 @@ function fakeInitialAppState(): AppState {
     editorCommand: null,
     notifications: { enabled: true, condition: 'unfocused' },
     upgrade: { autoInstall: true },
-    transcript: { toolCallDensity: 'compact', thinking: 'grouped' },
+    transcript: { toolCallDensity: 'compact', thinking: 'ungrouped' },
     availableModels: {},
     availableProviders: {},
     sessionTitle: null,

@@ -85,7 +85,7 @@ auto_install = false
       upgrade: { autoInstall: false },
       statusLine: { items: null, command: null },
       markdown: { mermaid: 'final' },
-      transcript: { toolCallDensity: 'compact', thinking: 'grouped' },
+      transcript: { toolCallDensity: 'compact', thinking: 'ungrouped' },
     });
   });
 
@@ -256,7 +256,7 @@ command = "   "
       upgrade: { autoInstall: true },
       statusLine: { items: null, command: null },
       markdown: { mermaid: 'final' },
-      transcript: { toolCallDensity: 'compact', thinking: 'grouped' },
+      transcript: { toolCallDensity: 'compact', thinking: 'ungrouped' },
     });
   });
 
@@ -290,7 +290,7 @@ command = "   "
         editorCommand: 'vim',
         notifications: { enabled: false, condition: 'always' },
         upgrade: { autoInstall: false },
-        transcript: { toolCallDensity: 'compact', thinking: 'grouped' },
+        transcript: { toolCallDensity: 'compact', thinking: 'ungrouped' },
         statusLine: { items: null, command: null },
       },
       filePath,
@@ -308,7 +308,7 @@ command = "   "
       upgrade: { autoInstall: false },
       statusLine: { items: null, command: null },
       markdown: { mermaid: 'final' },
-      transcript: { toolCallDensity: 'compact', thinking: 'grouped' },
+      transcript: { toolCallDensity: 'compact', thinking: 'ungrouped' },
     });
   });
 
@@ -426,16 +426,16 @@ describe('TUI config transcript', () => {
     expect(text).toContain('# [transcript]');
     expect(text).toContain('# Fullscreen transcript display preferences.');
     expect(text.split('\n')).toContain('# tool_call_density = "compact" # "compact" | "balanced" | "detailed"');
-    expect(text).toContain('# thinking = "grouped" # "grouped" | "ungrouped"');
+    expect(text).toContain('# thinking = "ungrouped" # "grouped" | "ungrouped"');
     expect(text).not.toContain('\n[transcript]\n');
     expect(parseTuiConfig(text).transcript).toEqual(DEFAULT_TUI_CONFIG.transcript);
   });
 
-  it('uses compact tool calls and grouped thinking when the section is omitted', () => {
+  it('uses compact tool calls and ungrouped thinking when the section is omitted', () => {
     const warnings: string[] = [];
     expect(parseTuiConfig('', (message) => warnings.push(message)).transcript).toEqual({
       toolCallDensity: 'compact',
-      thinking: 'grouped',
+      thinking: 'ungrouped',
     });
     expect(parseTuiConfig('[transcript]\n', (message) => warnings.push(message)).transcript)
       .toEqual(DEFAULT_TUI_CONFIG.transcript);
@@ -445,19 +445,19 @@ describe('TUI config transcript', () => {
   it.each(['compact', 'balanced', 'detailed', 'ungrouped'] as const)(
     'parses tool_call_density = "%s" and keeps it through unrelated saves',
     async (toolCallDensity) => {
-      const previous = parseTuiConfig(`[transcript]\ntool_call_density = "${toolCallDensity}"\nthinking = "ungrouped"\n`);
-      expect(previous.transcript).toEqual({ toolCallDensity, thinking: 'ungrouped' });
+      const previous = parseTuiConfig(`[transcript]\ntool_call_density = "${toolCallDensity}"\nthinking = "grouped"\n`);
+      expect(previous.transcript).toEqual({ toolCallDensity, thinking: 'grouped' });
 
       await saveTuiConfig({ ...previous, theme: 'light' }, filePath);
 
       expect(await loadTuiConfig(filePath)).toMatchObject({
         theme: 'light',
-        transcript: { toolCallDensity, thinking: 'ungrouped' },
+        transcript: { toolCallDensity, thinking: 'grouped' },
       });
       const text = readFileSync(filePath, 'utf-8');
       expect(text).toContain('\n[transcript]\n');
       expect(text).toContain(`tool_call_density = "${toolCallDensity}"`);
-      expect(text).toContain('thinking = "ungrouped"');
+      expect(text).toContain('thinking = "grouped"');
     },
   );
 
@@ -501,7 +501,7 @@ group_thinking = false
     const density = parseTuiConfig('[transcript]\ntool_call_density = "balanced"\nthinking = 1\n', (message) => warnings.push(message));
     const thinking = parseTuiConfig('[transcript]\ntool_call_density = 2\nthinking = "ungrouped"\n', (message) => warnings.push(message));
 
-    expect(density.transcript).toEqual({ toolCallDensity: 'balanced', thinking: 'grouped' });
+    expect(density.transcript).toEqual({ toolCallDensity: 'balanced', thinking: 'ungrouped' });
     expect(thinking.transcript).toEqual({ toolCallDensity: 'compact', thinking: 'ungrouped' });
     expect(warnings).toEqual([
       '[tui.toml] ignoring unknown transcript.thinking value: 1',
