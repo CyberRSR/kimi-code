@@ -1,4 +1,4 @@
-import type { ConversationRequestDebug, ConversationUsage } from '../conversation/types';
+import type { ConversationRequestDebug, ConversationStep, ConversationUsage } from '../conversation/types';
 
 const MIN_STREAM_MS_FOR_TPS = 50;
 
@@ -16,6 +16,13 @@ export function requestTps(debug: ConversationRequestDebug): number | undefined 
   const output = debug.usage?.output;
   if (streamMs === undefined || streamMs < MIN_STREAM_MS_FOR_TPS || output === undefined || output <= 0) return undefined;
   return output / (streamMs / 1000);
+}
+
+export function stepTps(step: ConversationStep): number | undefined {
+  if (step.ended_at === undefined || step.usage === undefined || step.usage.output <= 0) return undefined;
+  const streamMs = Date.parse(step.ended_at) - Date.parse(step.started_at);
+  if (streamMs < MIN_STREAM_MS_FOR_TPS) return undefined;
+  return step.usage.output / (streamMs / 1000);
 }
 
 export function formatStepMs(ms: number): string {

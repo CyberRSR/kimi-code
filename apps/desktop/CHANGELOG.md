@@ -1,5 +1,11 @@
 # kimi-code-app
 
+## 1.6.2
+
+### Patch Changes
+
+- Preserve textual reasoning details in the conversation and show generation speed and token usage below the composer.
+
 ## 1.6.1
 
 ### Patch Changes

@@ -14,6 +14,7 @@ import { PlanPanel } from '@moonshot-ai/app-components';
 import { QuestionCard } from '@moonshot-ai/app-components';
 import { CreateDecisionCard, useCreateCardActions } from '@moonshot-ai/app-components';
 import ApprovalCard from './ApprovalCard.vue';
+import GenerationMetrics from './GenerationMetrics.vue';
 import { TasksPane } from '@moonshot-ai/app-components';
 import { SubagentGrid } from '@moonshot-ai/app-components';
 import { TodoCard } from '@moonshot-ai/app-components';
@@ -715,6 +716,7 @@ defineExpose({ loadForEdit, insertQuote, insertScreenshotAnnotation, insertPathM
         @login="emit('login')"
         @configure-model="emit('configureModel')"
       />
+      <GenerationMetrics v-if="!composerHidden" />
     </Teleport>
   </div>
 </template>

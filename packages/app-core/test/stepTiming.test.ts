@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatStepMs, requestCacheHitRate, requestInputTotal, requestTps } from '../src/lib/stepTiming';
+import { formatStepMs, requestCacheHitRate, requestInputTotal, requestTps, stepTps } from '../src/lib/stepTiming';
 
 const usage = (input_other: number, input_cache_read: number, input_cache_creation: number, output = 200) => ({
   input_other,
@@ -23,6 +23,27 @@ describe('request debug figures', () => {
     expect(requestTps({ usage: usage(0, 0, 0, 100), timing: { stream_ms: 49 } })).toBeUndefined();
     expect(requestTps({ usage: usage(0, 0, 0, 0), timing: { stream_ms: 500 } })).toBeUndefined();
     expect(requestTps({ timing: { stream_ms: 500 } })).toBeUndefined();
+  });
+});
+
+describe('stepTps', () => {
+  it('uses the completed step timing and output usage', () => {
+    expect(stepTps({
+      index: 1,
+      outcome: 'completed',
+      started_at: '2026-12-07T00:00:00.000Z',
+      ended_at: '2026-12-07T00:00:05.000Z',
+      usage: usage(700, 1200, 100, 200),
+    })).toBe(40);
+  });
+
+  it('stays undefined while the step is running', () => {
+    expect(stepTps({
+      index: 1,
+      outcome: 'completed',
+      started_at: '2026-12-07T00:00:00.000Z',
+      usage: usage(0, 0, 0, 200),
+    })).toBeUndefined();
   });
 });
 

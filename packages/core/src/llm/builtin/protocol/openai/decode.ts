@@ -98,6 +98,7 @@ export interface ReasoningDetailsElement {
   readonly type?: string;
   readonly index: number;
   readonly summary?: string;
+  readonly text?: string;
   readonly encrypted?: string;
 }
 
@@ -108,11 +109,11 @@ function toReasoningDetailsElement(
   if (typeof value !== 'object' || value === null) return undefined;
   const record = value as Record<string, unknown>;
   const type = typeof record['type'] === 'string' ? record['type'] : undefined;
-  if (type !== undefined && type !== 'summary' && type !== 'encrypted') return undefined;
   const index = typeof record['index'] === 'number' ? record['index'] : position;
   const summary = typeof record['summary'] === 'string' ? record['summary'] : undefined;
+  const text = typeof record['text'] === 'string' ? record['text'] : undefined;
   const encrypted = typeof record['encrypted'] === 'string' ? record['encrypted'] : undefined;
-  return { type, index, summary, encrypted };
+  return { type, index, summary, text, encrypted };
 }
 
 export function extractReasoningDetails(source: unknown): ReasoningDetailsElement[] | undefined {
@@ -133,10 +134,11 @@ export function convertReasoningDetails(
 ): StreamedMessagePart[] {
   const parts: StreamedMessagePart[] = [];
   for (const element of elements) {
-    if (element.type !== 'encrypted' && element.summary !== undefined && element.summary.length > 0) {
+    const text = element.text ?? element.summary;
+    if (element.type !== 'encrypted' && text !== undefined && text.length > 0) {
       parts.push({
         type: 'think',
-        think: element.summary,
+        think: text,
         detailsIndex: element.index,
         hidden: hiddenSummary ? true : undefined,
         reasoningKey: REASONING_DETAILS_KEY,

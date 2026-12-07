@@ -16,6 +16,28 @@ import {
 describe('LLM streamed message parts', () => {
   const server = useAimockServer();
 
+  it('as a Kimi user, I want textual reasoning details preserved instead of an empty thinking part', async () => {
+    server().llm.on({ predicate: () => true }, rawMockResponse('openai-chat', {
+      sse: {
+        events: [
+          openAIChunk({ reasoning_details: [{ type: 'reasoning', text: 'First thought' }] }),
+          openAIChunk({ reasoning_details: [{ type: 'reasoning', text: ' and a second thought' }] }),
+          openAIChunk({ content: 'answer' }),
+          openAIChunk({}, { finishReason: 'stop' }),
+        ],
+      },
+    }));
+    const result = await runGenerate(openAIProtocol, {
+      module: testModule(),
+      endpoint: aimockEndpoint(server().url),
+    });
+
+    expect(doneOutcome(result.outcome).message.content).toEqual([
+      { type: 'think', think: 'First thought and a second thought', detailsIndex: 0, reasoningKey: 'reasoning_details' },
+      { type: 'text', text: 'answer' },
+    ]);
+  });
+
   it('as a user, I want reasoning and text parts to keep their order and adjacent text to accumulate', async () => {
     server().llm.on({ predicate: () => true }, rawMockResponse('openai-chat', {
       sse: {

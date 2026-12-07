@@ -1897,6 +1897,8 @@ function pruneEchoedPrompts(sid: string): void {
   }
 }
 
+const latestConversationStep = computed(() => activeMainConversation()?.view.turns.at(-1)?.steps.at(-1));
+
 const turns = computed<ChatTurn[]>(() => {
   const sid = rawState.activeSessionId;
   if (!sid) return [];
@@ -3656,6 +3658,7 @@ export function useKimiWebClient() {
     unreadBySession,
 
     turns,
+    latestConversationStep,
     tasks,
     activeAppTasks,
     findBashCommandForTask,
