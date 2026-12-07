@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, execSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { request as httpRequest } from 'node:http';
 import { existsSync, realpathSync } from 'node:fs';
@@ -37,11 +37,13 @@ import { startFakeMcpHttpServer } from '#/fixtures/mcp-http';
 import { BROKEN_DATA_URLS, dataUrl, mp4Header, ONE_PIXEL_PNG_BASE64, solidPng } from '#/fixtures/media';
 import { installNetworkGuard, isLoopback, tcpTargetOf } from '#/fixtures/network';
 import { createNormalizer, FIXED_TIME, normalize, slashPathOf } from '#/fixtures/normalize';
-import { killProcessTree, readNetworkViolations, TestProcess, type StartTestProcessOptions } from '#/fixtures/process';
+import { killProcessTree, nodeShellCommand, readNetworkViolations, TestProcess, type StartTestProcessOptions } from '#/fixtures/process';
+import { powerShellBrowserStandIn } from '#/fixtures/powershell-browser-stand-in';
 import { repoPath } from '#/fixtures/repo';
 import { contentDigest, directoryChanges, snapshotDirectory } from '#/fixtures/snapshot';
+import { systemBrowserEnv } from '#/fixtures/system-browser';
 import { deferred, gate, until, waitForEvent } from '#/fixtures/wait';
-import { zipArchive } from '#/fixtures/zip';
+import { zipArchive, zipDirectory } from '#/fixtures/zip';
 import { fakeModelConfig } from '#/model/provider-config';
 import { useKimiServices } from '#/vitest/index';
 import { holdTimeout, nextTimeout } from '#/vitest/timers';
@@ -295,7 +297,7 @@ describe('TestProcess', () => {
     }
   }, 20_000);
 
-  it('reaps the process group of a child that already exited while a grandchild still holds its output', async () => {
+  it.skipIf(process.platform === 'win32')('reaps the process group of a child that already exited while a grandchild still holds its output', async () => {
     const home = await createTestHome('testkit-process');
     try {
       const child = await startScript(home, [
@@ -408,6 +410,32 @@ describe('killProcessTree', () => {
       if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) killProcessTree(child.pid);
     }
   }, 15_000);
+});
+
+describe('nodeShellCommand', () => {
+  it('runs the source unchanged through the platform shell, escapes and shell metacharacters included', () => {
+    const source = 'process.stdout.write(JSON.stringify(["a\\nb", "say \\"hi\\"", "50% & $HOME > `x` | %PATH%"]))';
+    const output = execSync(nodeShellCommand(source), { encoding: 'utf8' });
+    expect(JSON.parse(output)).toEqual(['a\nb', 'say "hi"', '50% & $HOME > `x` | %PATH%']);
+  });
+});
+
+describe('powerShellBrowserStandIn', () => {
+  it.runIf(process.platform === 'win32')('records what an encoded Start-Process would open instead of opening it, and hands every other command to Windows PowerShell', async () => {
+    const powershell = join(await powerShellBrowserStandIn(), 'powershell.exe');
+    const log = join(await mkdtemp(join(tmpdir(), 'browser-stand-in-')), 'opened.txt');
+    const env = { ...process.env, ...systemBrowserEnv(log) };
+    const url = "http://127.0.0.1:9/device?user_code=TESTKIT-1&note=it's";
+    const script = `try { Start-Process -FilePath '${url.replaceAll("'", "''")}' -ErrorAction Stop } catch { exit 1 }`;
+
+    execFileSync(powershell, ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { env, windowsHide: true });
+    const edition = execFileSync(powershell, ['-NoProfile', '-NonInteractive', '-Command', 'Write-Output "edition $($PSVersionTable.PSEdition)"'], { env, encoding: 'utf8', windowsHide: true });
+    const failed = spawnSync(powershell, ['-NoProfile', '-NonInteractive', '-Command', 'exit 3'], { env, windowsHide: true });
+
+    expect(await readFile(log, 'utf8')).toBe(`${url}\n`);
+    expect(edition.trim()).toBe('edition Desktop');
+    expect(failed.status).toBe(3);
+  }, 60_000);
 });
 
 describe('testEnv', () => {
@@ -571,6 +599,16 @@ describe('useIsolatedTestProcess', () => {
     expect(basename(temp).startsWith(`tk${UNUSUAL_PATH_PART}-`)).toBe(true);
     expect(realpathSync(dirname(temp))).toBe(dirname(process.env['HOME'] ?? ''));
     for (const key of ['TMPDIR', 'TMP', 'TEMP']) expect(process.env[key]).toBe(temp);
+  });
+
+  it('names the home folder the way native realpath does', () => {
+    const home = process.env['HOME'] ?? '';
+    expect(realpathSync.native(home)).toBe(home);
+  });
+
+  it.runIf(process.platform === 'win32')('expands 8.3 short names in the temp folder, as native realpath does on Windows', () => {
+    const temp = tmpdir();
+    expect(realpathSync.native(temp)).toBe(temp);
   });
 
   it('names every test home with a space and a non-ASCII character, also outside the preset temp folder', async () => {
@@ -961,6 +999,35 @@ describe('zipArchive', () => {
     const central = archive.readUInt32LE(end + 16);
     expect(archive.readUInt32LE(central)).toBe(0x02014b50);
     expect(archive.includes(Buffer.from('skills/demo/SKILL.md'))).toBe(true);
+  });
+
+  it('zips a directory under slash-separated names in sorted order, with an entry per folder', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'zip-directory-'));
+    await mkdir(join(root, 'skills', 'demo'), { recursive: true });
+    await writeFile(join(root, 'skills', 'demo', 'SKILL.md'), 'hi');
+    await writeFile(join(root, 'kimi.plugin.json'), '{"name":"demo"}');
+
+    expect(Buffer.from(await zipDirectory(root))).toEqual(Buffer.from(zipArchive({
+      'kimi.plugin.json': '{"name":"demo"}',
+      'skills/': '',
+      'skills/demo/': '',
+      'skills/demo/SKILL.md': 'hi',
+    })));
+  });
+
+  it('keeps every file of a directory in name order, also numeric names and names an object key would swallow', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'zip-directory-names-'));
+    for (const name of ['2', '10', '__proto__']) await writeFile(join(root, name), name);
+
+    const archive = Buffer.from(await zipDirectory(root));
+    const names: string[] = [];
+    for (let offset = 0; archive.readUInt32LE(offset) === 0x04034b50;) {
+      const nameLength = archive.readUInt16LE(offset + 26);
+      names.push(archive.toString('utf8', offset + 30, offset + 30 + nameLength));
+      offset += 30 + nameLength + archive.readUInt32LE(offset + 18);
+    }
+
+    expect(names).toEqual(['10', '2', '__proto__']);
   });
 });
 
